@@ -117,13 +117,11 @@ def crop_tif_by_latlon(tif_path, lat, lon, box_km=5):
         # data = gaussian_filter(data, sigma=2.0)
         cropped_transform = src.window_transform(window)
 
-        # Also generate lat/lon for labeling
         cols, rows = np.meshgrid(np.arange(data.shape[1]), np.arange(data.shape[0]))
         xs = cropped_transform.c + cropped_transform.a * cols + cropped_transform.b * rows
         ys = cropped_transform.f + cropped_transform.d * cols + cropped_transform.e * rows
         lons, lats = reverse.transform(xs, ys)
 
-    # Optional: convert bounds to lat/lon
     ll_lon, ll_lat = reverse.transform(src.bounds.left, src.bounds.bottom)
     ur_lon, ur_lat = reverse.transform(src.bounds.right, src.bounds.top)
     print(f"TIFF bounds (lat/lon): ({ll_lat:.4f}, {ll_lon:.4f}) to ({ur_lat:.4f}, {ur_lon:.4f})")
@@ -132,17 +130,13 @@ def crop_tif_by_latlon(tif_path, lat, lon, box_km=5):
 
 def identify_airfields(terrain, transform, terrain_crs, slope_thresh_deg=10, radius_m=10):
 
-    # Convert slope threshold to radians
     slope_thresh_rad = np.deg2rad(slope_thresh_deg)
 
-    # Compute slope from elevation data
     dy, dx = np.gradient(terrain, transform.e, transform.a)
     slope_rad = np.arctan(np.sqrt(dx**2 + dy**2))
     slope_rad[np.isnan(terrain)] = np.nan
 
-    # Create circular mask
     resolution = transform.a
-    # Create square footprint
     half_width_px = max(1, int(np.round((10 / 2) / resolution)))  # 10 meters total width
     square_mask = np.ones((2 * half_width_px + 1, 2 * half_width_px + 1), dtype=bool)
     footprint_size = square_mask.sum()
@@ -164,7 +158,6 @@ def identify_airfields(terrain, transform, terrain_crs, slope_thresh_deg=10, rad
     num_airfields = np.sum(airfield_mask)
     print(f"Airfield pixels detected: {num_airfields}")
 
-    # Extract airfield coordinates (row, col)
     yy, xx = np.where(airfield_mask)
 
     # Convert pixel coords to projected x, y (East/North in meters)
@@ -562,12 +555,10 @@ def update_profile(n_clicks, lat1, lon1, lat2, lon2):
         ))
         seen_colors.add(name)
 
-    # Step 1: Create smooth rotorcraft path (e.g., 3 meters above ground, smoothed)
     buffer_above = 3.0
     raw_path = elev + buffer_above
     smooth_path = uniform_filter1d(raw_path, size=50)
 
-    # Step 2: Add rotorcraft path as a new trace
     fig.add_trace(go.Scatter(
         x=dist,
         y=smooth_path,
@@ -588,15 +579,10 @@ def update_profile(n_clicks, lat1, lon1, lat2, lon2):
         print(f"Sample airfield point: {airfield_points[0]}")
 
         airfield_coords = np.array([(float(lat), float(lon)) for lat, lon, _ in airfield_points])
-        profile_coords = np.column_stack((lats, lons))  # Shape: (1000, 2)
+        profile_coords = np.column_stack((lats, lons))  
 
-        # Build KDTree on profile points
         tree = cKDTree(profile_coords)
-
-        # Query nearest profile point for each airfield, max 50m
-        dists, idxs = tree.query(airfield_coords, distance_upper_bound=50 / 111320)  # 50m in degrees
-
-        # 1 deg ≈ 111.32 km (on Mars it's close enough for small distances)
+        dists, idxs = tree.query(airfield_coords, distance_upper_bound=50 / 111320)
 
         # Filter matches
         airfield_dots_x = []
