@@ -1,0 +1,9 @@
+numpy
+plotly
+rasterio
+pyproj
+scipy
+dash
+pandas
+scikit-image
+Pillow
